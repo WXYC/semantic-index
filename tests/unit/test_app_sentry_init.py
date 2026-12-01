@@ -31,6 +31,37 @@ def test_create_app_from_settings_initializes_sentry(monkeypatch) -> None:
     assert kwargs["release"] == "test-1.2.3"
 
 
+def test_create_app_from_settings_runs_real_init_sentry(monkeypatch) -> None:
+    """The real ``init_sentry`` accepts the options wxyc-fastapi passes to the installed
+    sentry-sdk. Every other test here patches ``init_sentry``, so without this one a
+    sentry-sdk release that rejects an option (3.x rejects ``before_send_transaction``)
+    would pass CI and crash the container at startup.
+
+    ``make_transport`` is stubbed to return no transport, so nothing leaves the
+    process; the DSN points at the discard port on localhost in any case.
+    """
+    import sentry_sdk
+
+    monkeypatch.setenv("SENTRY_DSN", "http://public@127.0.0.1:9/1")
+    monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
+
+    try:
+        with (
+            patch("sentry_sdk.client.make_transport", return_value=None),
+            patch("semantic_index.api.app.create_app"),
+        ):
+            from semantic_index.api.app import _create_app_from_settings
+
+            _create_app_from_settings()
+
+        client = sentry_sdk.get_client()
+        assert client.dsn == "http://public@127.0.0.1:9/1"
+        assert client.transport is None
+    finally:
+        sentry_sdk.get_client().close()
+        sentry_sdk.get_global_scope().set_client(None)
+
+
 def test_create_app_from_settings_disables_sentry_tracing(monkeypatch) -> None:
     """Sentry gets errors only; tracing is pinned off until Sentry is removed (#396).
 
