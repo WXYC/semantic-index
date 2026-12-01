@@ -18,6 +18,10 @@ dependencies = [
     "httpx>=0.25",
     "wxyc-etl>=0.10.3,<0.11.0",
     "wxyc-fastapi[psycopg,posthog]>=1.6.0,<2.0.0",
+    # sentry-sdk 3 rejects the `before_send_transaction` option that wxyc-fastapi 1.x
+    # passes to sentry_sdk.init(), so a fresh resolve crashes at startup. Hold
+    # sentry-sdk below 3 until the Sentry exit (WXYC/Backend-Service#3393).
+    "sentry-sdk[fastapi]>=2.0,<3",
     "posthog>=7.65.0",
 ]
 
